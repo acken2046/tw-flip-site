@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>鍵盤選股</title>
+<!-- 分享網址時（LINE、FB 等）顯示的標題與說明 -->
+<meta name="description" content="台股・美股・加密合約 每日選股掃描">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="鍵盤選股">
+<meta property="og:title" content="鍵盤選股">
+<meta property="og:description" content="台股・美股・加密合約 每日選股掃描">
+<meta property="og:url" content="https://acken2046.github.io/tw-flip-site/">
+<meta name="claude:search" content="台股日K全市場掃描網頁，列出台股、美股與 Gate 加密貨幣永續合約今日與近期EARLY、PRIME、E極值反轉訊號，以及收盤位於或接近FLIP、PRIME區域的個股。可依多空、市場、產業與共振條件篩選排序，點選個股開啟含均線、區域框與訊號標記的K線圖。深紫底色搭配螢光綠與橘色的機甲風格配色，紅漲綠跌，類似選股器或股票篩選工具。">
+<!-- App（PWA）設定 -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#140d24">
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="鍵盤選股">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta property="og:image" content="https://acken2046.github.io/tw-flip-site/icons/icon-512.png">
+<link rel="stylesheet" href="style.css?v=48981653637">
+</head>
+<body>
+<div class="hazard"></div>
+<header>
+  <div class="title">
+    <div class="title-row">
+      <h1>鍵盤選股</h1>
+      <nav class="mkts" id="mkts">
+        <button data-m="tw">台股</button>
+        <button data-m="us">美股</button>
+        <button data-m="crypto">加密合約・Gate</button>
+        <button data-m="crypto4h">加密 4H</button>
+      </nav>
+      <button class="install" id="install" type="button" hidden>📲 安裝 App</button>
+    </div>
+    <div class="meta" id="meta">載入中…</div>
+  </div>
+  <div class="tiles" id="tiles"></div>
+</header>
+
+<div class="stale" id="stale" role="alert" hidden></div>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="today" class="on">今日訊號</button>
+  <button data-tab="recent">近期訊號</button>
+  <button data-tab="inflip">位於 FLIP 區</button>
+  <button data-tab="nearflip">接近 FLIP 區</button>
+  <button data-tab="inprime">位於 PRIME 區</button>
+</nav>
+
+<section class="filters">
+  <input id="q" type="search" placeholder="代號／名稱">
+  <select id="dir"><option value="0">多空皆可</option><option value="1">▲ 多方</option><option value="-1">▼ 空方</option></select>
+  <select id="market"><option value="">全部市場</option></select>
+  <select id="industry"><option value="">全部產業</option></select>
+  <label class="chk"><span id="vol-label">成交量 ≥</span> <input id="minvol" type="number" min="0" step="any" value="3000" inputmode="numeric"> <span id="vol-unit">張</span></label>
+  <span class="chk" id="kinds">
+    <label><input type="checkbox" value="EARLY" checked>EARLY</label>
+    <label><input type="checkbox" value="PRIME" checked>PRIME</label>
+    <label title="E 極值反向：極值K後 1～3 根反向強收確認"><input type="checkbox" value="E" checked>E 極值</label>
+  </span>
+  <label class="chk"><input type="checkbox" id="cfonly">只看有區域共振</label>
+  <label class="chk"><input type="checkbox" id="maonly">FLIP 有均線共振</label>
+  <span class="count" id="count"></span>
+  <span class="tvbar">
+    <button id="tv-export" type="button" title="下載目前清單，到 TradingView 自選清單 →「匯入清單」">匯出 TV 清單</button>
+    <button id="tv-copy" type="button" title="複製 TradingView 代號（逗號分隔）">複製代號</button>
+  </span>
+</section>
+
+<main>
+  <table id="tbl">
+    <thead><tr>
+      <th data-k="code">代號</th><th data-k="name">名稱</th><th data-k="industry">產業</th>
+      <th data-k="close" class="n">收盤</th><th data-k="chg" class="n">漲跌%</th><th data-k="volume" class="n" id="vol-head">成交量(張)</th><th data-k="vol_ratio" class="n">量比</th><th data-k="str" class="n" title="清單中最強訊號：PRIME 優先、其次 E，再比 Q（品質）、I（強度）">強度</th>
+      <th>訊號</th><th>FLIP 區</th><th>共振</th>
+    </tr></thead>
+    <tbody></tbody>
+  </table>
+  <p class="empty" id="empty" hidden>目前沒有符合條件的個股。</p>
+</main>
+
+<div class="drawer" id="drawer" hidden>
+  <div class="drawer-head">
+    <div id="d-title"></div>
+    <button id="d-close" aria-label="關閉">✕</button>
+  </div>
+  <div id="chart"></div>
+  <div class="legend"><span class="lvw">┄ VWMA20</span><span class="lv">成交量</span>
+    <span class="zl">區域框：紅＝支撐、綠＝壓力、灰＝失效</span></div>
+  <div class="d-body" id="d-body"></div>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<footer>
+  資料：台股為證交所／櫃買中心公開資料、Yahoo Finance 日K；美股為 S&amp;P 500＋那斯達克 100 成分股與常用 ETF（Yahoo Finance 日K）；加密貨幣為 Gate USDT 永續合約日K。
+  移植版未逐根與 TradingView 比對，僅供研究參考，不構成投資建議。
+</footer>
+
+<script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+<script src="app.js?v=48981653637"></script>
+</body>
+</html>
